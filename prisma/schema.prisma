@@ -1,0 +1,333 @@
+// VENUS B2B & Retail Platform - Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Market segment types
+enum MarketSegmentType {
+  Residential
+  Hospitality
+  Medical
+  Pharmacy
+  Cosmetics
+  Dermo
+  Retail
+  HomeDecor
+  Wellness
+  Ayurvedic
+  // Additional segments (26 more as needed)
+}
+
+// Product states
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StockStatus {
+  PENDING
+  STOCKED
+  BACKORDER
+  OUT_OF_STOCK
+}
+
+// User roles for B2B
+enum UserRole {
+  B2B_USER
+  ADMIN
+  EDITOR
+  SALES
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  passwordHash  String
+  role          UserRole   @default(B2B_USER)
+  name          String?
+  company       String?
+  phone         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  // Relationships
+  quoteLists         QuoteList[]
+  assignedLeads      Lead[]       @relation("AssignedLeads")
+  sentLeads          Lead[]       @relation("SentLeads")
+  privateLabelUser   PrivateLabelRequest[] @relation("PrivateLabelUser")
+  privateLabelSales  PrivateLabelRequest[] @relation("PrivateLabelSalesPerson")
+  sentLabelItems     LabelItem[]
+  uploads            Upload[]
+  managedProducts    Product[]
+  leads              Lead[]       @relation("LeadUser")
+
+  @@index([email])
+}
+
+// Market segments (36 total)
+model MarketSegment {
+  id            String     @id @default(cuid())
+  name          String     @unique
+  slug          String     @unique
+  type          MarketSegmentType
+  products      ProductSegment[]
+  segmentTenants SegmentTenant[]
+
+  @@index([slug])
+}
+
+// Multi-level categories
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  parentId    String?
+  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryHierarchy")
+  products    ProductCategory[]
+
+  @@index([parentId])
+}
+
+// Product variants with SKUs and barcodes
+model Variant {
+  id          String         @id @default(cuid())
+  productId   String
+  productName String         @default("Various")
+
+  // Variation attributes
+  scent       String?        @default("Unscented")
+  packaging   String?        // PMSB, PMSR, VMSB, VMSR
+  size        String         // 125ml, 250ml, 500ml, 1000ml
+
+  // Stock
+  stockStatus StockStatus   @default(PENDING)
+  moq         Int           @default(100)
+  retailPrice Decimal       @db.Decimal(10, 2)
+  b2bPrice    Decimal       @db.Decimal(10, 2)
+
+  // Barcode
+  barcode     String?       @unique
+
+  // Relations
+  product         Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  segmentTenants  SegmentTenant[]
+  quoteItems      QuoteItem[]
+  labelItems      LabelItem[]
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([productId, stockStatus])
+}
+
+// 500+ product concepts
+model Product {
+  id          String          @id @default(cuid())
+  name        String
+  slug        String          @unique
+  description String?
+  status      ProductStatus   @default(DRAFT)
+  order       Int             @default(0)
+  managerId   String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  // Relations
+  categories  ProductCategory[]
+  variants    Variant[]
+  segments    ProductSegment[]
+  ingredients ProductIngredient[]
+  skinTypes   ProductSkinType[]
+  manager     User?           @relation(fields: [managerId], references: [id])
+
+  @@index([slug, status])
+  @@index([order])
+}
+
+// Many-to-many: Products categorize across nested levels
+model ProductCategory {
+  productId   String
+  categoryId  String
+  createdAt   DateTime  @default(now())
+
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
+}
+
+// Many-to-many: Products across market segments
+model ProductSegment {
+  productId   String
+  segmentId   String
+  createdAt   DateTime  @default(now())
+
+  product     Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  segment     MarketSegment  @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+
+  @@id([productId, segmentId])
+  @@index([segmentId])
+}
+
+// Many-to-many: Product ingredients
+model ProductIngredient {
+  productId   String
+  ingredient  String
+  createdAt   DateTime  @default(now())
+
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, ingredient])
+  @@index([ingredient])
+}
+
+// Many-to-many: Product skin types
+model ProductSkinType {
+  productId   String
+  skinType    String
+  createdAt   DateTime  @default(now())
+
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, skinType])
+  @@index([skinType])
+}
+
+// Segment tenants for variants
+model SegmentTenant {
+  id         String         @id @default(cuid())
+  variantId  String
+  segmentId  String
+  createdAt  DateTime       @default(now())
+
+  variant    Variant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  segment    MarketSegment  @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, segmentId])
+  @@index([segmentId])
+}
+
+// Quote lists (saved drafts)
+model QuoteList {
+  id            String            @id @default(cuid())
+  userId        String
+  name          String
+  status        String            @default("draft")
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quoteItems    QuoteItem[]
+
+  @@index([userId, status])
+}
+
+// Items within a quote list
+model QuoteItem {
+  id            String            @id @default(cuid())
+  listId        String
+  productVariantId  String
+  quantity      Int
+  status        String            @default("pending")
+
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  list          QuoteList         @relation(fields: [listId], references: [id], onDelete: Cascade)
+  variant       Variant           @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+
+  @@index([listId])
+}
+
+// Private label requests
+model PrivateLabelRequest {
+  id            String              @id @default(cuid())
+  userId        String
+  leadId        String?
+  brandName     String
+  brandLogoUrl  String?
+  packagingColor   String?
+  packagingSize    String
+  instructions  String?
+  status        String              @default("submitted")
+  salesPersonId String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  user          User                @relation("PrivateLabelUser", fields: [userId], references: [id], onDelete: Cascade)
+  lead          Lead?               @relation("PrivateLabelLeads", fields: [leadId], references: [id], onDelete: Cascade)
+  salesPerson   User                @relation("PrivateLabelSalesPerson", fields: [salesPersonId], references: [id])
+
+  @@index([userId])
+  @@index([salesPersonId])
+  @@index([status])
+}
+
+// Lead management
+model Lead {
+  id            String              @id @default(cuid())
+  userId        String?
+  segmentId     String
+  contactName   String
+  email         String
+  phone         String?
+  company       String
+  message       String
+  salesPersonId String
+  status        String              @default("new")
+  privateLabel  Boolean             @default(false)
+  replies       String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  user            User?               @relation("LeadUser", fields: [userId], references: [id])
+  salesPerson     User                @relation("AssignedLeads", fields: [salesPersonId], references: [id])
+  sentLeads       User[]              @relation("SentLeads")
+  labels          LabelItem[]
+  privateLabels   PrivateLabelRequest[] @relation("PrivateLabelLeads")
+
+  @@index([userId])
+  @@index([salesPersonId])
+  @@index([status])
+}
+
+// Multi-product replies in leads
+model LabelItem {
+  leadId        String
+  productVariantId  String
+  reply         String
+  createdAt     DateTime            @default(now())
+  userId        String
+
+  lead          Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  variant       Variant?            @relation(fields: [productVariantId], references: [id])
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([leadId, productVariantId])
+  @@index([userId])
+}
+
+// File uploads (Cloudinary) - separate table for tracking
+model Upload {
+  id            String              @id @default(cuid())
+  filename      String
+  publicUrl     String
+  mimeType      String
+  uploadedBy    String
+  relatedType   String
+  relatedId     String
+  createdAt     DateTime            @default(now())
+
+  uploadedByUser User               @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
+  @@index([uploadedBy])
+  @@index([relatedType, relatedId])
+}
