@@ -35,3 +35,7 @@ coverage/
 
 # Temp files
 *.tmp
+
+# Local config files
+.env.example
+CLAUDE.md
