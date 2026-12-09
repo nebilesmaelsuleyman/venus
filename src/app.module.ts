@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UserModule } from './user/user.module.js';
 import { ProductModule } from './product/product.module.js';
 import { CategoryModule } from './category/category.module.js';
+import { SegmentModule } from './segment/segment.module.js';
 import { ConfigModule } from '@nestjs/config';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -30,6 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UserModule,
     ProductModule,
     CategoryModule,
+    SegmentModule,
   ],
   controllers: [AppController],
   providers: [AppService],
