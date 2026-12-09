@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException } from '@nestjs/common';
-import { CategoryService, CategoryWithDetails } from './category.service.js';
+import { CategoryService } from './category.service.js';
+import { CategoryWithDetails } from './category.types.js';
 
 @Controller('categories')
 export class CategoryController {

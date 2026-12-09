@@ -1,28 +1,35 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Category } from '@prisma/client';
+import { Category, CategoryWithChildren, CategoryWithDetails } from './category.types.js';
 
 @Injectable()
 export class CategoryService {
   constructor(private prisma: PrismaService) {}
 
   async findAll(): Promise<CategoryWithChildren[]> {
-    const categories = await this.prisma.$queryRaw<CategoryWithChildren>`SELECT *, (SELECT COUNT(*) FROM "ProductCategory" WHERE "categoryId" = "Category"."id") as "productCount" FROM "Category" ORDER BY "name" ASC`;
+    const categories = await this.prisma.category.findMany({
+      orderBy: { name: 'asc' },
+    });
 
     // Fetch children and parent relationships
-    const result: CategoryWithChildren[] = [];
-    for (const cat of categories) {
+    const result = await Promise.all(categories.map(async cat => {
       const children = await this.prisma.category.findMany({
         where: { parentId: cat.id },
       });
       const parent = cat.parentId ? await this.prisma.category.findUnique({ where: { id: cat.parentId } }) : null;
-      result.push({
+
+      const productCount = await this.prisma.productCategory.count({
+        where: { categoryId: cat.id },
+      });
+
+      return {
         ...cat,
         parent,
         children,
-        productCount: cat.productCount ?? 0,
-      });
-    }
+        productCount,
+      };
+    }));
+
     return result;
   }
 
@@ -74,26 +81,4 @@ export class CategoryService {
   async remove(id: string): Promise<Category> {
     return this.prisma.category.delete({ where: { id } });
   }
-}
-
-export interface CategoryWithChildren extends Category {
-  parent: Category | null;
-  children: Category[];
-  productCount: number;
-  [Symbol.iterator](): Iterator<CategoryWithChildren>;
-}
-
-export interface CategoryWithDetails extends Category {
-  parent: Category | null;
-  children: Category[];
-  productCount: number;
-  products: {
-    id: string;
-    name: string;
-    slug: string;
-    description: string | null;
-    status: any;
-    createdAt: Date;
-    updatedAt: Date;
-  }[];
 }
