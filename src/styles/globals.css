@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-ivory: #FDFCF8;
+    --color-deep-charcoal: #1A1A1A;
+    --color-champagne-gold: #D4AF37;
+  }
+
+  body {
+    @apply bg-ivory text-deep-charcoal font-sans antialiased;
+  }
+}
+
+@layer components {
+  .font-display {
+    @apply font-serif;
+  }
+
+  .btn-primary {
+    @apply bg-deep-charcoal text-ivory px-6 py-3 rounded-none hover:bg-champagne-gold transition-colors duration-300;
+  }
+
+  .btn-secondary {
+    @apply bg-transparent text-deep-charcoal border border-deep-charcoal px-6 py-3 rounded-none hover:bg-deep-charcoal hover:text-ivory transition-colors duration-300;
+  }
+
+  .btn-outline {
+    @apply bg-transparent text-deep-charcoal border border-deep-charcoal px-6 py-3 rounded-none hover:bg-ivory transition-colors duration-300;
+  }
+
+  .product-card {
+    @apply bg-ivory border-b border-deep-charcoal/10;
+  }
+
+  .nav-link {
+    @apply text-deep-charcoal hover:text-champagne-gold transition-colors duration-300;
+  }
+
+  .divider {
+    @apply border-b border-deep-charcoal/10 my-8;
+  }
+}
+
+/* Smooth scroll */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
